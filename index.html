@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Hub</title>
+<style>
+  body { margin:0; font-family:system-ui,sans-serif; background:#111; color:#eee; }
+  header { padding:20px; background:#1c1c28; text-align:center; }
+  h1 { margin:0 0 12px; }
+  #search { padding:8px 12px; font-size:1rem; width:min(320px,80%); border-radius:6px; border:0; }
+  #add { display:inline-block; margin-top:12px; padding:8px 16px; background:#4cf; color:#000;
+         border-radius:6px; text-decoration:none; font-weight:600; }
+  main { padding:20px; max-width:1000px; margin:auto; }
+  #grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:16px; }
+  .card { background:#1c1c28; border-radius:10px; padding:24px 12px; text-align:center;
+          color:#eee; text-decoration:none; border:2px solid transparent; transition:.15s; }
+  .card:hover { border-color:#4cf; transform:translateY(-3px); }
+  .card .icon { font-size:2.2rem; }
+  .card .name { margin-top:8px; font-weight:600; text-transform:capitalize; }
+  #status { text-align:center; color:#999; margin:30px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎮 Game Hub</h1>
+  <input id="search" placeholder="Search games...">
+  <br>
+  <a id="add" target="_blank" rel="noopener">+ Add a game</a>
+</header>
+<main>
+  <div id="status">Loading games...</div>
+  <div id="grid"></div>
+</main>
+
+<script>
+// Auto-detects your username and repo. Only fill these in if detection fails
+// (for example, if you use a custom domain).
+const USER_OVERRIDE = '';
+const REPO_OVERRIDE = '';
+
+const host = location.hostname;
+const onPages = host.endsWith('.github.io');
+const user = USER_OVERRIDE || (onPages ? host.split('.')[0] : '');
+const parts = location.pathname.split('/').filter(Boolean);
+const repo = REPO_OVERRIDE ||
+  (onPages && parts.length && !parts[0].includes('.') ? parts[0] : user + '.github.io');
+
+const status = document.getElementById('status');
+const grid = document.getElementById('grid');
+const search = document.getElementById('search');
+
+document.getElementById('add').href =
+  `https://github.com/${user}/${repo}/upload/main/games`;
+
+const icons = ['🕹️','👾','🚀','🧩','🏎️','⚔️','🎯','🧠','🐍','🏀'];
+
+function prettyName(file) {
+  return file.replace(/\.html?$/i, '').replace(/[-_]+/g, ' ');
+}
+
+async function loadGames() {
+  if (!user) { status.textContent = 'Set USER_OVERRIDE in index.html.'; return; }
+  try {
+    const res = await fetch(`https://api.github.com/repos/${user}/${repo}/contents/games`);
+    if (!res.ok) throw new Error(res.status);
+    const items = await res.json();
+
+    // A game is either a single .html file or a folder containing its own index.html
+    const games = items
+      .filter(i => (i.type === 'file' && /\.html?$/i.test(i.name)) || i.type === 'dir')
+      .map(i => ({
+        name: prettyName(i.name),
+        url: i.type === 'dir' ? `games/${i.name}/` : `games/${i.name}`
+      }));
+
+    if (!games.length) { status.textContent = 'No games yet. Click "+ Add a game"!'; return; }
+    status.textContent = '';
+    games.forEach((g, n) => {
+      const a = document.createElement('a');
+      a.className = 'card';
+      a.href = g.url;
+      const icon = document.createElement('div');
+      icon.className = 'icon';
+      icon.textContent = icons[n % icons.length];
+      const name = document.createElement('div');
+      name.className = 'name';
+      name.textContent = g.name;
+      a.append(icon, name);
+      grid.appendChild(a);
+    });
+  } catch (e) {
+    status.textContent = 'Could not load games (' + e.message + '). Make sure a "games" folder exists.';
+  }
+}
+
+search.addEventListener('input', () => {
+  const q = search.value.toLowerCase();
+  document.querySelectorAll('.card').forEach(c => {
+    c.style.display = c.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+});
+
+loadGames();
+</script>
+</body>
+</html>
