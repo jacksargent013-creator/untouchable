@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snake</title>
+<style>
+  body { margin:0; font-family:system-ui,sans-serif; background:#111; color:#eee; text-align:center; }
+  canvas { background:#000; border:2px solid #4cf; max-width:100%; }
+  #score { font-size:1.2rem; margin:10px; }
+  button, a { padding:8px 16px; font-size:1rem; border:0; border-radius:6px; background:#4cf; color:#000;
+              cursor:pointer; text-decoration:none; }
+</style>
+</head>
+<body>
+<p><a href="../index.html">← Back to hub</a></p>
+<div id="score">Score: 0</div>
+<canvas id="c" width="400" height="400"></canvas>
+<p>Arrow keys or WASD to move.</p>
+<button onclick="reset()">Restart</button>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const size = 20, tiles = canvas.width / size;
+let snake, dir, food, score, loop;
+
+function reset() {
+  snake = [{x:10, y:10}];
+  dir = {x:1, y:0};
+  score = 0;
+  placeFood();
+  document.getElementById('score').textContent = 'Score: 0';
+  clearInterval(loop);
+  loop = setInterval(tick, 100);
+}
+function placeFood() {
+  food = { x: Math.floor(Math.random()*tiles), y: Math.floor(Math.random()*tiles) };
+}
+function tick() {
+  const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+  if (head.x < 0 || head.y < 0 || head.x >= tiles || head.y >= tiles ||
+      snake.some(s => s.x === head.x && s.y === head.y)) {
+    clearInterval(loop);
+    document.getElementById('score').textContent = 'Game over! Score: ' + score;
+    return;
+  }
+  snake.unshift(head);
+  if (head.x === food.x && head.y === food.y) {
+    score++;
+    document.getElementById('score').textContent = 'Score: ' + score;
+    placeFood();
+  } else { snake.pop(); }
+  draw();
+}
+function draw() {
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#f44';
+  ctx.fillRect(food.x*size, food.y*size, size-2, size-2);
+  ctx.fillStyle = '#4cf';
+  snake.forEach(s => ctx.fillRect(s.x*size, s.y*size, size-2, size-2));
+}
+document.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if ((k==='arrowup'||k==='w') && dir.y===0) dir = {x:0,y:-1};
+  if ((k==='arrowdown'||k==='s') && dir.y===0) dir = {x:0,y:1};
+  if ((k==='arrowleft'||k==='a') && dir.x===0) dir = {x:-1,y:0};
+  if ((k==='arrowright'||k==='d') && dir.x===0) dir = {x:1,y:0};
+  if (e.key.startsWith('Arrow')) e.preventDefault();
+});
+reset();
+</script>
+</body>
+</html>
