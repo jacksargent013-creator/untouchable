@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat</title>
+<style>
+  body { font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 12px; }
+  #log { height: 60vh; overflow-y: auto; border: 1px solid #ccc; padding: 8px; border-radius: 8px; }
+  .u { color: #06c; margin: 6px 0; }
+  .a { margin: 6px 0; white-space: pre-wrap; }
+  #row { display: flex; gap: 6px; margin-top: 8px; }
+  #inp { flex: 1; padding: 8px; }
+</style>
+</head>
+<body>
+<div id="status">Loading model...</div>
+<div id="log"></div>
+<div id="row">
+  <input id="inp" placeholder="Ask something..." disabled>
+  <button id="send" disabled>Send</button>
+</div>
+
+<script type="module">
+import { CreateMLCEngine } from "https://esm.run/@mlc-ai/web-llm";
+
+const log = document.getElementById("log");
+const status = document.getElementById("status");
+const inp = document.getElementById("inp");
+const send = document.getElementById("send");
+
+// Edit this to give the bot a personality / job
+const messages = [
+  { role: "system", content: "You are a helpful assistant for my website. Keep answers short." }
+];
+
+if (!navigator.gpu) {
+  status.textContent = "Your browser doesn't support WebGPU. Try Chrome or Edge.";
+} else {
+  const engine = await CreateMLCEngine("Llama-3.2-1B-Instruct-q4f16_1-MLC", {
+    initProgressCallback: p => status.textContent = p.text
+  });
+  status.textContent = "Ready!";
+  inp.disabled = send.disabled = false;
+
+  async function ask() {
+    const text = inp.value.trim();
+    if (!text) return;
+    inp.value = "";
+    log.insertAdjacentHTML("beforeend", `<div class="u"></div>`);
+    log.lastElementChild.textContent = "You: " + text;
+    messages.push({ role: "user", content: text });
+
+    const out = document.createElement("div");
+    out.className = "a";
+    log.appendChild(out);
+    send.disabled = true;
+
+    let reply = "";
+    const stream = await engine.chat.completions.create({ messages, stream: true });
+    for await (const chunk of stream) {
+      reply += chunk.choices[0]?.delta?.content || "";
+      out.textContent = reply;
+      log.scrollTop = log.scrollHeight;
+    }
+    messages.push({ role: "assistant", content: reply });
+    send.disabled = false;
+  }
+
+  send.onclick = ask;
+  inp.onkeydown = e => { if (e.key === "Enter") ask(); };
+}
+</script>
+</body>
+</html>
